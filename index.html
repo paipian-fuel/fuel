@@ -239,7 +239,8 @@ const carFields=['name','power','cc','trans','eff','fuel','tank'];
 function allCars(){return [...PRESETS.map(c=>({...c,kind:'preset'})),...S.myCars.map(c=>({...c,kind:'mine'}))]}
 function paintCarSel(){
   const mine=S.myCars.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  $('carSel').innerHTML=`<optgroup label="常用車款">${PRESETS.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>${mine?`<optgroup label="我的車">${mine}</optgroup>`:''}<option value="custom">其他車款（自己填）</option>`;
+  const groups=[];for(const c of PRESETS){const g=c.group||'常用車款';let o=groups.find(x=>x.g===g);if(!o){o={g,list:[]};groups.push(o)}o.list.push(c)}
+  $('carSel').innerHTML=(mine?`<optgroup label="我的車">${mine}</optgroup>`:'')+groups.map(o=>`<optgroup label="${esc(o.g)}">${o.list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')+`<option value="custom">其他車款（自己填）</option>`;
   $('carSel').value=S.carId||'juke-1.0t';
 }
 function paintCar(){
