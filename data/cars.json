@@ -1,0 +1,42 @@
+[
+  {
+    "id": "juke-1.0t",
+    "name": "Nissan Juke 2020 後 1.0T",
+    "power": "汽油", "cc": "999 cc 三缸渦輪", "trans": "7速 DCT",
+    "eff": 17.6, "fuel": "95", "tank": 46,
+    "official": true,
+    "src": "平均油耗 17.6 km/L 為能源署認證值（市區 14.82／非市區 19.83）。油箱 46 L 為原廠歐規資料。油品以油箱蓋標示為準。"
+  },
+  {
+    "id": "hiace-2.8d",
+    "name": "Toyota Hiace 2.8 柴油 貨車",
+    "power": "柴油", "cc": "2,755 cc", "trans": "6速自排",
+    "eff": 10.4, "fuel": "diesel", "tank": 65,
+    "official": true,
+    "src": "平均油耗 10.4 km/L、油箱 65 L，取自 U-CAR 規格表（能源效率等級標示為小客貨/小貨車 4 級）。"
+  },
+  {
+    "id": "veryca-a180-mt",
+    "name": "中華 菱利 A180 廂車 1.5 手排",
+    "power": "汽油", "cc": "1,488 cc", "trans": "5速手排",
+    "eff": 13.0, "fuel": "95", "tank": "",
+    "official": true,
+    "src": "油耗 13.0 km/L 為 2018 年 8 月能源局核發資料（CM15MV5）。不同車型代號油耗不同（11.3–13.0）。油箱容量與建議油品請以車主手冊、油箱蓋為準。"
+  },
+  {
+    "id": "veryca-a190-at",
+    "name": "中華 菱利 A190 貨車 1.5 自排",
+    "power": "汽油", "cc": "1,488 cc", "trans": "4速自排",
+    "eff": 12.1, "fuel": "95", "tank": "",
+    "official": true,
+    "src": "平均油耗 12.1 km/L 為 2021 年 12 月能源局核發資料（手排版 11.7）。油箱容量與建議油品請以車主手冊、油箱蓋為準。"
+  },
+  {
+    "id": "tourneo-custom-2.0d",
+    "name": "Ford Tourneo Custom 2.0 柴油 8速（2025）",
+    "power": "柴油", "cc": "2.0 L EcoBlue", "trans": "8速手自排",
+    "eff": 11.1, "fuel": "diesel", "tank": "",
+    "official": true,
+    "src": "綜合油耗 11.1 km/L 為 8891 汽車轉載之能源局數據（2025 年式）。油箱容量請以車主手冊為準。"
+  }
+]

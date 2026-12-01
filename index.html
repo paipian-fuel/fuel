@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拍片自駕油錢試算</title>
+<meta name="description" content="輸入車款與地標，自動估算台灣自駕里程、油錢、國道 ETC 通行費，產生報帳明細。油價每日自動同步台灣中油牌價。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: crew call-sheet practical; quick to read on a phone before a shoot day.
+   IDEA: the gear-up board: road-case corner hardware, slate stripes, spike tape, viewfinder frame lines and timecode. No literal trucks or cameras.
+   PICTURE: a black slate panel framed by viewfinder brackets, with a REC dot, the trip time as timecode, the total in stencil numerals, and each leg as a strip of tape (highway share in spike yellow).
+   COLOUR and TYPE: studio-floor off-white, slate black, spike-tape yellow #f2c200. Big Shoulders Stencil (road-case stencil) for numbers, Noto Sans TC for text.
+   LAYOUT: clapper-stripe band on top; form column (vehicle, route, fuel) beside a sticky slate; legs table, formulas and claim text below; stacks under 900px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eeede8,#151617);--card:light-dark(#fbfaf6,#1f2022);--ink:light-dark(#121212,#ecebe5);
+  --mute:light-dark(#62605a,#a3a19a);--line:light-dark(#d9d7cf,#34353a);--slate:#121212;--on-slate:#f1f0ea;
+  --tape:#f2c200;--tapeInk:light-dark(#8a6d00,#f2c200);--err:light-dark(#c2311a,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.st{font-family:"Big Shoulders Stencil Display","Noto Sans TC",sans-serif;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.clap{height:22px;background:repeating-linear-gradient(-45deg,var(--ink) 0 22px,var(--bg) 22px 44px)}
+.sprocket{height:12px;margin:0 auto;max-width:1240px;background:linear-gradient(90deg,var(--line) 0 14px,transparent 14px) 0 0/26px 12px repeat-x;border-radius:2px}
+header{max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0;font-weight:900;text-wrap:balance}
+header p{margin:8px 0 0;color:var(--mute);max-width:62ch}
+.chip{display:inline-flex;gap:8px;align-items:center;font-size:14px;background:var(--card);border-radius:99px;padding:6px 14px;white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--tape);box-shadow:0 0 0 3px color-mix(in srgb,var(--tape) 30%,transparent)}
+@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 64px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+/* road-case corner hardware */
+.case{--c:var(--ink);--k:16px;position:relative;background:var(--card);padding:22px clamp(16px,2.6vw,28px) 24px;margin-bottom:22px;border-radius:4px;
+  background-image:linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0),linear-gradient(var(--c) 0 0);
+  background-size:var(--k) 3px,3px var(--k),var(--k) 3px,3px var(--k),var(--k) 3px,3px var(--k),var(--k) 3px,3px var(--k);
+  background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%;background-repeat:no-repeat}
+h2{font-size:21px;margin:0 0 14px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h2::before{content:"";width:18px;height:8px;background:var(--tape);transform:rotate(-4deg);flex:none}
+h2 small{font-size:13px;color:var(--mute);font-weight:400}
+label{display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 11px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 18px;border-radius:6px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:700}
+button.ghost{background:transparent;color:var(--ink)}
+button.go{background:var(--tape);border-color:var(--tape);color:#121212}
+button:disabled{opacity:.55;cursor:progress}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.row>*{flex:1 1 160px}.row>button{flex:0 0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.msg{font-size:14px;color:var(--mute);margin:8px 0 0}.msg.err{color:var(--err)}
+.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:3px;background:var(--bg);color:var(--mute);white-space:nowrap;margin-right:6px}
+.tag.warn{background:color-mix(in srgb,var(--tape) 26%,transparent);color:var(--tapeInk)}
+/* stops with spike marks */
+.stop{display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:10px;align-items:start;margin-bottom:12px}
+.spike{margin-top:8px;width:30px;height:28px;display:grid;place-items:center;background:var(--tape);color:#121212;font-weight:900;font-size:14px;transform:rotate(-3deg);clip-path:polygon(0 6%,100% 0,97% 94%,3% 100%)}
+.combo{position:relative}
+.res{font-size:13px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere}.res.err{color:var(--err)}.res.ok::before{content:"✓ ";color:var(--tapeInk);font-weight:700}
+.list{position:absolute;z-index:5;left:0;right:0;top:46px;background:var(--card);border:1.5px solid var(--ink);border-radius:6px;margin:0;padding:4px;list-style:none;max-height:280px;overflow:auto;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.list li{padding:8px 10px;border-radius:4px;cursor:pointer;line-height:1.35}
+.list li small{display:block;color:var(--mute);font-size:12px}
+.list li[aria-selected=true],.list li:hover{background:color-mix(in srgb,var(--tape) 28%,transparent)}
+.stop .x{padding:0;min-width:44px;margin-top:0}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 4px}
+.checks label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:0;min-height:44px}
+.checks input{width:20px;min-height:20px;height:20px;accent-color:var(--tape)}
+details summary{cursor:pointer;font-size:15px;min-height:44px;display:flex;align-items:center}
+/* slate bill */
+.slate{position:sticky;top:16px;background:var(--slate);color:var(--on-slate);border-radius:6px;overflow:hidden}
+@media(max-width:900px){.slate{position:static}}
+.slate .clap{background:repeating-linear-gradient(-45deg,var(--on-slate) 0 22px,var(--slate) 22px 44px);height:26px}
+.vf{--c:var(--on-slate);--k:26px;background-color:transparent;margin:16px;padding:20px clamp(14px,2.4vw,24px) 22px}
+.recrow{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#b9b8b1;flex-wrap:wrap}
+.rec{display:inline-flex;align-items:center;gap:7px}.rec i{width:10px;height:10px;border-radius:50%;background:#ff3b30}
+@media(prefers-reduced-motion:no-preference){.rec i{animation:blink 1.6s steps(1) infinite}}
+@keyframes blink{50%{opacity:.15}}
+.tc{font-size:20px;color:var(--on-slate)}
+.big{font-size:clamp(60px,9vw,104px);line-height:.9;margin:14px 0 4px;white-space:nowrap}
+.big small{font-size:.32em;margin-right:6px;color:#b9b8b1}
+.tapes{display:flex;gap:6px;margin:18px 0 6px;min-height:30px}
+.tapes div{background:#55565b;position:relative;height:30px;clip-path:polygon(0 10%,3% 0,96% 8%,100% 0,98% 90%,100% 100%,4% 92%,0 100%,2% 50%);display:flex}
+.tapes i{display:block;height:100%;background:var(--tape)}
+.legend{font-size:12px;color:#b9b8b1;display:flex;gap:14px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:12px;height:8px;margin-right:6px;background:#55565b}
+.legend span.h::before{background:var(--tape)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;margin:18px 0 0;font-size:15px}
+.kv dt{color:#b9b8b1}.kv dd{margin:0;text-align:right;white-space:nowrap}
+.kv dd.st{font-size:22px}
+.slate a{color:var(--tape)}
+.wide{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right}
+td input{min-height:38px;padding:4px 8px;text-align:right;max-width:110px;margin-left:auto;display:block}
+.formula{font-size:15px;line-height:2;background:var(--bg);border-radius:6px;padding:14px 16px;overflow-x:auto}
+.formula div{white-space:nowrap}
+pre{white-space:pre-wrap;background:var(--bg);border-radius:6px;padding:14px 16px;font:15px/1.75 "Noto Sans TC",sans-serif;margin:0 0 12px}
+.empty{color:var(--mute);font-size:15px;margin:0}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}td input{margin-left:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="clap" aria-hidden="true"></div>
+<header>
+  <div>
+    <h1>拍片自駕油錢試算</h1>
+    <p>輸入車款和地標，自動估算里程、油錢與國道 ETC，算完直接複製報帳明細。</p>
+  </div>
+  <span class="chip" id="priceChip"><i></i>讀取中油牌價…</span>
+</header>
+<div class="sprocket" aria-hidden="true"></div>
+
+<main>
+<div>
+  <section class="case" aria-labelledby="h-car">
+    <h2 id="h-car">車輛</h2>
+    <div class="row">
+      <div><label for="carSel">選擇車款</label><select id="carSel"></select></div>
+      <button class="ghost" id="saveCar">存成我的車</button>
+    </div>
+    <div class="grid">
+      <div style="grid-column:1/-1"><label for="c_name">車款名稱</label><input id="c_name"></div>
+      <div><label for="c_power">動力型式</label><select id="c_power"><option>汽油</option><option>柴油</option><option>油電</option><option>插電</option><option>純電</option></select></div>
+      <div><label for="c_cc">排氣量</label><input id="c_cc"></div>
+      <div><label for="c_trans">變速箱</label><input id="c_trans"></div>
+      <div><label for="c_eff" id="effLbl">認證平均油耗（km/L）</label><input id="c_eff" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label for="c_fuel">油品</label><select id="c_fuel"><option value="92">92 無鉛</option><option value="95">95 無鉛</option><option value="98">98 無鉛</option><option value="diesel">超級柴油</option><option value="ev">充電</option></select></div>
+      <div><label for="c_tank" id="tankLbl">油箱容量（L）</label><input id="c_tank" type="number" step="0.1" inputmode="decimal"></div>
+    </div>
+    <p class="msg" id="carSrc"></p>
+    <p class="msg" id="carHelp"></p>
+  </section>
+
+  <section class="case" aria-labelledby="h-route">
+    <h2 id="h-route">路線 <small>可以直接打地標，例如「世新大學」「高鐵台中站」</small></h2>
+    <div id="stops"></div>
+    <div class="row"><button class="ghost" id="addStop">＋ 新增地點</button></div>
+    <div class="checks"><label><input type="checkbox" id="round"> 來回（加上回到起點）</label></div>
+    <div class="grid" style="margin-top:4px">
+      <div><label for="road">路況</label><select id="road"><option value="auto">自動（依國道比例）</option><option value="0.95">高速為主 ×0.95</option><option value="0.85">綜合 ×0.85</option><option value="0.72">市區塞車 ×0.72</option></select></div>
+      <div><label for="mine">我的實際油耗（選填）</label><input id="mine" type="number" step="0.1" inputmode="decimal" placeholder="填了就不打折"></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="go" id="calcBtn">開始計算</button>
+      <button class="ghost" id="manualBtn">我自己填里程</button>
+    </div>
+    <p id="routeMsg" class="msg" role="status"></p>
+  </section>
+
+  <section class="case" aria-labelledby="h-price">
+    <h2 id="h-price">油價</h2>
+    <p class="msg" id="priceInfo" style="margin-top:0"></p>
+    <details id="priceDetails">
+      <summary>自訂油價（公司有特約價、或要用別的日期時）</summary>
+      <div class="grid">
+        <div><label for="p92">92 無鉛（元/L）</label><input id="p92" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="p95">95 無鉛（元/L）</label><input id="p95" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="p98">98 無鉛（元/L）</label><input id="p98" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="pdiesel">超級柴油（元/L）</label><input id="pdiesel" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="pev">充電（元/度）</label><input id="pev" type="number" step="0.1" inputmode="decimal"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="resetPrice">改回中油最新牌價</button></div>
+    </details>
+  </section>
+</div>
+
+<aside class="slate" aria-live="polite">
+  <div class="clap" aria-hidden="true"></div>
+  <div class="case vf">
+    <div class="recrow"><span class="rec"><i></i>預估總花費</span><span>車程 <span class="tc st" id="tc">00:00:00</span></span></div>
+    <div class="big st" id="total"><small>NT$</small>0</div>
+    <div class="tapes" id="tapes" aria-hidden="true"></div>
+    <div class="legend"><span>一般道路</span><span class="h">國道</span></div>
+    <dl class="kv" id="kv"></dl>
+    <p class="msg" id="mapLink" style="color:#b9b8b1"></p>
+  </div>
+</aside>
+
+<section class="case wide" aria-labelledby="h-seg">
+  <h2 id="h-seg">路段明細 <small>數字可以直接改成 Google 地圖的里程</small></h2>
+  <div id="segWrap"></div>
+</section>
+
+<section class="case wide" aria-labelledby="h-f">
+  <h2 id="h-f">算式</h2>
+  <div class="formula" id="formula"></div>
+</section>
+
+<section class="case wide" aria-labelledby="h-claim">
+  <h2 id="h-claim">報帳用明細</h2>
+  <pre id="claim"></pre>
+  <div class="row"><button id="copyBtn">複製明細</button><span class="msg" id="copyMsg" style="flex:1 1 auto"></span></div>
+</section>
+</main>
+
+<div class="sprocket" aria-hidden="true"></div>
+<footer>
+  <p>里程與車程為路線服務估算值，國道費以小型車單日 ETC 計（前 20 km 免費、20–200 km 每公里 1.2 元、超過 200 km 每公里 0.9 元），實際以 Google 地圖與 eTag 扣款為準。地點搜尋與路線：© OpenStreetMap 貢獻者、Photon、OSRM。油價：台灣中油開放資料，每天自動檢查更新。</p>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FUEL={92:'92 無鉛',95:'95 無鉛',98:'98 無鉛',diesel:'超級柴油',ev:'充電'};
+const TW_BBOX='119.3,21.8,122.1,25.4';
+const LS='fuelcalc-site-v1';
+
+let PRESETS=[], LIVE=null;
+let S={carId:'',car:null,myCars:[],stops:[{q:'',pick:null},{q:'',pick:null}],round:false,road:'auto',mine:'',custom:null,segs:[]};
+try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o)S=Object.assign(S,o)}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+/* ---------- prices ---------- */
+function priceOf(k){if(S.custom&&S.custom[k]!==''&&S.custom[k]!=null)return +S.custom[k];return LIVE&&LIVE.prices&&LIVE.prices[k]!=null?+LIVE.prices[k]:0}
+function priceLabel(){return S.custom?'自訂油價':(LIVE?`中油牌價 ${LIVE.period||LIVE.effective||''}`:'')}
+function paintPrices(){
+  for(const k of ['92','95','98','diesel','ev']){$('p'+k).value=S.custom&&S.custom[k]!=null&&S.custom[k]!==''?S.custom[k]:(k==='ev'?'':(LIVE?.prices?.[k]??''))}
+  if(LIVE){
+    $('priceChip').innerHTML=`<i></i>中油 ${esc(LIVE.period||LIVE.effective)}　95 無鉛 <b>${esc(LIVE.prices['95'])}</b>`;
+    const ck=LIVE.checked_at?new Date(LIVE.checked_at):null;
+    $('priceInfo').innerHTML=`${S.custom?'<span class="tag warn">使用自訂油價</span>':'<span class="tag">自動同步</span>'}台灣中油參考零售價（${esc(LIVE.period||LIVE.effective)}）：92 無鉛 ${esc(LIVE.prices['92'])}、95 無鉛 ${esc(LIVE.prices['95'])}、98 無鉛 ${esc(LIVE.prices['98'])}、超級柴油 ${esc(LIVE.prices.diesel)} 元/公升。${ck&&!isNaN(ck)?'最後檢查：'+esc(ck.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'。':''}`;
+  }else{
+    $('priceChip').innerHTML='<i></i>油價讀取失敗，請自訂';
+    $('priceInfo').textContent='讀不到自動更新的油價，請展開「自訂油價」填入。';
+  }
+}
+for(const k of ['92','95','98','diesel','ev'])$('p'+k).addEventListener('input',e=>{S.custom=S.custom||{};S.custom[k]=e.target.value;paintPrices();calc(false)});
+$('resetPrice').addEventListener('click',()=>{S.custom=null;paintPrices();calc(false)});
+
+/* ---------- car ---------- */
+const carFields=['name','power','cc','trans','eff','fuel','tank'];
+function allCars(){return [...PRESETS.map(c=>({...c,kind:'preset'})),...S.myCars.map(c=>({...c,kind:'mine'}))]}
+function paintCarSel(){
+  const mine=S.myCars.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('carSel').innerHTML=`<optgroup label="常用車款">${PRESETS.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>${mine?`<optgroup label="我的車">${mine}</optgroup>`:''}<option value="custom">其他車款（自己填）</option>`;
+  $('carSel').value=S.carId||'juke-1.0t';
+}
+function paintCar(){
+  const c=S.car||{};
+  for(const k of carFields)$('c_'+k).value=c[k]??'';
+  const ev=c.power==='純電';
+  $('effLbl').textContent=ev?'認證電耗（km/kWh）':'認證平均油耗（km/L）';
+  $('tankLbl').textContent=ev?'電池可用容量（kWh）':'油箱容量（L）';
+  const r=(+c.eff||0)*(+c.tank||0);
+  $('carSrc').innerHTML=(c.official?'<span class="tag">有資料來源</span>':'<span class="tag warn">自填，請自行確認</span>')+esc(c.src||'')+(r?`　滿${ev?'電':'油'}約可跑 ${Math.round(r)} km。`:'');
+  const q=encodeURIComponent((c.name||'')+' 能源署 平均油耗');
+  $('carHelp').innerHTML=`不在清單裡？選「其他車款」自己填，查油耗可以用 <a href="https://www.google.com/search?q=${q}" rel="noopener" target="_blank">搜尋「${esc(c.name||'車款')} 能源署 平均油耗」</a>。`;
+}
+function pickCar(id){
+  if(id==='custom'){S.carId='custom';S.car={name:'',power:'汽油',cc:'',trans:'',eff:'',fuel:'95',tank:'',official:false,src:''}}
+  else{const c=allCars().find(x=>x.id===id)||PRESETS[0];if(!c)return;S.carId=c.id;S.car={...c}}
+  paintCar();calc(false);
+}
+$('carSel').addEventListener('change',e=>pickCar(e.target.value));
+for(const k of carFields)$('c_'+k).addEventListener('input',e=>{let v=e.target.value;if(k==='eff'||k==='tank')v=v===''?'':+v;S.car[k]=v;if(k==='power'&&v==='純電'){S.car.fuel='ev';$('c_fuel').value='ev'}S.car.official=false;S.car.src=S.car.src&&!/^已修改/.test(S.car.src)?'已修改，原始資料：'+S.car.src:S.car.src;paintCar();calc(false)});
+$('saveCar').addEventListener('click',()=>{
+  if(!S.car||!S.car.name||!S.car.eff){$('carSrc').innerHTML='<span class="tag warn">請先填車款名稱與油耗</span>';return}
+  const id=S.carId&&S.carId.startsWith('my-')?S.carId:'my-'+Date.now();
+  const c={...S.car,id};const i=S.myCars.findIndex(x=>x.id===id);if(i>=0)S.myCars[i]=c;else S.myCars.push(c);
+  S.carId=id;paintCarSel();save();$('carSrc').innerHTML='<span class="tag">已存成我的車</span>'+esc(c.src||'');
+});
+
+/* ---------- geocoding ---------- */
+async function photon(q){
+  const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&bbox=${TW_BBOX}`);
+  if(!r.ok)throw new Error('photon');const j=await r.json();
+  return (j.features||[]).map(f=>{const p=f.properties||{};const sub=[p.street&&(p.street+(p.housenumber?p.housenumber+'號':'')),p.district,p.city||p.county,p.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join('，');
+    return{label:String(p.name||p.street||q),sub:String(sub),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}});
+}
+async function nominatim(q){
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tw&accept-language=zh-TW&limit=6&q=${encodeURIComponent(q)}`);
+  if(!r.ok)throw new Error('nominatim');const j=await r.json();
+  return j.map(x=>{const parts=String(x.display_name||'').split(',').map(s=>s.trim());return{label:String(x.name||parts[0]||q),sub:parts.slice(1,4).join('，'),lat:+x.lat,lon:+x.lon}});
+}
+async function geocode(q){
+  let a=[];try{a=await photon(q)}catch(e){}
+  if(!a.length){try{a=await nominatim(q)}catch(e){}}
+  return a.filter(x=>isFinite(x.lat)&&isFinite(x.lon));
+}
+
+/* ---------- stops ---------- */
+const L='ABCDEFGHIJKLMNOP';
+function paintStops(){
+  $('stops').innerHTML=S.stops.map((s,i)=>`<div class="stop" data-i="${i}">
+    <span class="spike" aria-hidden="true">${L[i]||i+1}</span>
+    <div class="combo">
+      <label class="sr" for="st${i}" style="position:absolute;left:-9999px">地點 ${L[i]||i+1}</label>
+      <input id="st${i}" data-i="${i}" value="${esc(s.q)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ls${i}" placeholder="${i===0?'起點，例：世新大學':'地標或地址，例：高鐵台中站'}">
+      <ul class="list" id="ls${i}" role="listbox" hidden></ul>
+      <div class="res ${s.pick?'ok':''}" id="rs${i}">${s.pick?esc(s.pick.label+(s.pick.sub?'｜'+s.pick.sub:'')):''}</div>
+    </div>
+    <button class="ghost x" data-del="${i}" aria-label="刪除地點 ${L[i]||i+1}" ${S.stops.length<=2?'disabled':''}>✕</button></div>`).join('');
+}
+const timers={};let sugg={},active={};
+function closeList(i){const ls=$('ls'+i);if(ls){ls.hidden=true;$('st'+i).setAttribute('aria-expanded','false')}}
+function showList(i,items){
+  const ls=$('ls'+i);if(!ls)return;sugg[i]=items;active[i]=-1;
+  if(!items.length){ls.hidden=true;return}
+  ls.innerHTML=items.map((x,k)=>`<li role="option" id="op${i}-${k}" data-k="${k}" aria-selected="false">${esc(x.label)}<small>${esc(x.sub)}</small></li>`).join('');
+  ls.hidden=false;$('st'+i).setAttribute('aria-expanded','true');
+}
+function choose(i,x){S.stops[i].pick={...x,q:S.stops[i].q};const r=$('rs'+i);r.className='res ok';r.textContent=x.label+(x.sub?'｜'+x.sub:'');closeList(i);save();mapLink()}
+$('stops').addEventListener('input',e=>{
+  const i=e.target.dataset.i;if(i==null||e.target.tagName!=='INPUT')return;
+  S.stops[i].q=e.target.value;S.stops[i].pick=null;const r=$('rs'+i);r.className='res';r.textContent='';save();mapLink();
+  clearTimeout(timers[i]);const q=e.target.value.trim();
+  if(q.length<2){closeList(i);return}
+  timers[i]=setTimeout(async()=>{const a=await geocode(q);if(S.stops[i]&&S.stops[i].q.trim()===q)showList(i,a)},450);
+});
+$('stops').addEventListener('keydown',e=>{
+  const i=e.target.dataset.i;if(i==null||e.target.tagName!=='INPUT')return;const ls=$('ls'+i);if(!ls||ls.hidden)return;
+  const n=(sugg[i]||[]).length;if(!n)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active[i]=(active[i]+(e.key==='ArrowDown'?1:-1)+n)%n;
+    ls.querySelectorAll('li').forEach((li,k)=>li.setAttribute('aria-selected',String(k===active[i])));e.target.setAttribute('aria-activedescendant','op'+i+'-'+active[i]);ls.children[active[i]].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'&&active[i]>=0){e.preventDefault();choose(i,sugg[i][active[i]])}
+  else if(e.key==='Escape')closeList(i);
+});
+$('stops').addEventListener('mousedown',e=>{const li=e.target.closest('li[data-k]');if(!li)return;e.preventDefault();const i=+li.closest('.stop').dataset.i;choose(i,sugg[i][+li.dataset.k])});
+$('stops').addEventListener('focusout',e=>{const i=e.target.dataset.i;if(i!=null)setTimeout(()=>closeList(i),150)});
+$('stops').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d&&S.stops.length>2){S.stops.splice(+d.dataset.del,1);paintStops();save();mapLink()}});
+$('addStop').addEventListener('click',()=>{S.stops.push({q:'',pick:null});paintStops();save();$('st'+(S.stops.length-1)).focus()});
+$('round').addEventListener('change',e=>{S.round=e.target.checked;save();mapLink()});
+$('road').addEventListener('change',e=>{S.road=e.target.value;calc(false)});
+$('mine').addEventListener('input',e=>{S.mine=e.target.value;calc(false)});
+
+const named=()=>S.stops.map((s,i)=>({s,i})).filter(o=>o.s.q.trim());
+function gmaps(){
+  const p=named().map(o=>o.s.pick&&o.s.pick.lat?`${o.s.pick.lat},${o.s.pick.lon}`:o.s.q.trim());if(p.length<2)return '';
+  const o=p[0],d=S.round?p[0]:p[p.length-1],w=S.round?p.slice(1):p.slice(1,-1);
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(o)+'&destination='+encodeURIComponent(d)+(w.length?'&waypoints='+encodeURIComponent(w.join('|')):'');
+}
+function mapLink(){const u=gmaps();$('mapLink').innerHTML=u?`<a href="${esc(u)}" rel="noopener" target="_blank">在 Google 地圖開啟這條路線核對 →</a>`:''}
+const nameOf=s=>s.pick?s.pick.label:s.q.trim();
+
+/* ---------- routing ---------- */
+const FWY=/國道|高速公路|國\s*\d/;
+function isFreeway(st){const t=(st.name||'')+' '+(st.ref||'');if(FWY.test(t))return true;
+  const cls=(st.intersections||[]).flatMap(x=>x.classes||[]);return cls.includes('motorway')&&!/台\s*\d|快速|市道|縣道|省道/.test(t)}
+$('calcBtn').addEventListener('click',async()=>{
+  const list=named();const msg=$('routeMsg');msg.className='msg';
+  if(list.length<2){msg.textContent='請至少輸入兩個地點。';return}
+  const b=$('calcBtn');b.disabled=true;msg.textContent='尋找地點中…';
+  try{
+    for(const {s,i} of list){
+      if(s.pick&&s.pick.q===s.q)continue;
+      const a=await geocode(s.q.trim());
+      const r=$('rs'+i);
+      if(!a.length){r.className='res err';r.textContent=`找不到「${s.q.trim()}」這個地標，請改輸入完整地址，例如：台北市文山區木柵路一段17巷1號`;throw new Error('nf')}
+      s.pick={...a[0],q:s.q};r.className='res ok';r.textContent=a[0].label+(a[0].sub?'｜'+a[0].sub:'')+'（自動選第一筆，不對可以重打或從清單選）';
+    }
+    save();mapLink();msg.textContent='規劃路線中…';
+    const pts=list.map(o=>o.s.pick);if(S.round)pts.push(list[0].s.pick);
+    const url='https://router.project-osrm.org/route/v1/driving/'+pts.map(p=>`${(+p.lon).toFixed(6)},${(+p.lat).toFixed(6)}`).join(';')+'?overview=false&steps=true';
+    const r=await fetch(url);if(!r.ok)throw new Error('route');const j=await r.json();
+    if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('route');
+    const names=list.map(o=>nameOf(o.s));if(S.round)names.push(names[0]);
+    S.segs=j.routes[0].legs.map((lg,k)=>{
+      let hw=0;const by={};
+      for(const st of lg.steps||[]){if(isFreeway(st))hw+=st.distance;const nm=String(st.ref||st.name||'').split(';')[0].trim();if(nm)by[nm]=(by[nm]||0)+st.distance}
+      const via=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('、');
+      return{from:names[k],to:names[k+1],km:Math.round(lg.distance/100)/10,hwy:Math.round(hw/100)/10,min:Math.round(lg.duration/60),via};
+    });
+    msg.textContent='算好了。里程是路線服務估算值，報帳前建議用總花費區塊裡的 Google 地圖連結核對。';
+    calc();
+  }catch(e){
+    if(e.message==='nf'){msg.className='msg err';msg.textContent='有地點找不到，請照紅字改成完整地址。'}
+    else{msg.className='msg err';msg.textContent='路線服務暫時連不上，可以稍後再試，或按「我自己填里程」手動輸入。'}
+  }
+  b.disabled=false;
+});
+$('manualBtn').addEventListener('click',()=>{
+  const list=named();if(list.length<2){$('routeMsg').textContent='請至少輸入兩個地點。';return}
+  const names=list.map(o=>nameOf(o.s));if(S.round)names.push(names[0]);
+  S.segs=names.slice(0,-1).map((f,k)=>{const o=S.segs[k];const same=o&&o.from===f&&o.to===names[k+1];return{from:f,to:names[k+1],km:same?o.km:'',hwy:same?o.hwy:'',min:same?o.min:'',via:same?o.via:'手動'}});
+  $('routeMsg').className='msg';$('routeMsg').textContent='請在下方「路段明細」填入每段的公里數。';calc();
+});
+
+/* ---------- segments ---------- */
+function paintSegs(){
+  if(!S.segs.length){$('segWrap').innerHTML='<p class="empty">輸入地點後按「開始計算」，或按「我自己填里程」。</p>';return}
+  $('segWrap').innerHTML=`<table class="stack"><thead><tr><th>路段</th><th class="n">總里程 km</th><th class="n">國道 km</th><th class="n">車程 分</th><th>主要道路</th></tr></thead><tbody>${
+    S.segs.map((s,i)=>`<tr><td>${esc(s.from)} → ${esc(s.to)}</td><td class="n"><input type="number" step="0.1" inputmode="decimal" data-s="${i}" data-k="km" value="${esc(s.km)}" aria-label="第${i+1}段總里程"></td><td class="n"><input type="number" step="0.1" inputmode="decimal" data-s="${i}" data-k="hwy" value="${esc(s.hwy)}" aria-label="第${i+1}段國道里程"></td><td class="n"><input type="number" step="1" inputmode="numeric" data-s="${i}" data-k="min" value="${esc(s.min)}" aria-label="第${i+1}段車程"></td><td>${esc(s.via)}</td></tr>`).join('')}</tbody></table>`;
+}
+$('segWrap').addEventListener('input',e=>{const t=e.target;if(t.dataset.s==null)return;S.segs[+t.dataset.s][t.dataset.k]=t.value===''?'':+t.value;calc(false)});
+
+/* ---------- calc ---------- */
+const f1=n=>(Math.round(n*10)/10).toLocaleString('zh-TW');
+const f2=n=>(Math.round(n*100)/100).toLocaleString('zh-TW');
+const money=n=>Math.round(n).toLocaleString('zh-TW');
+const toll=h=>h<=20?0:(Math.min(h,200)-20)*1.2+Math.max(h-200,0)*0.9;
+const pad=n=>String(n).padStart(2,'0');
+function calc(repaint=true){
+  save();if(repaint)paintSegs();mapLink();
+  const c=S.car||{};const km=S.segs.reduce((a,s)=>a+(+s.km||0),0),hw=S.segs.reduce((a,s)=>a+(+s.hwy||0),0),mins=S.segs.reduce((a,s)=>a+(+s.min||0),0);
+  const ev=c.power==='純電'||c.fuel==='ev';const fk=ev?'ev':(c.fuel||'95');const price=priceOf(fk);
+  const eff=+c.eff||0,mine=+S.mine||0;let coef,roadName;
+  if(S.road==='auto'){const sh=km?hw/km:0;coef=sh>=0.6?0.95:0.85;roadName=(sh>=0.6?'高速為主':'綜合')+`，國道占 ${Math.round(sh*100)}%`}
+  else{coef=+S.road;roadName={0.95:'高速為主',0.85:'綜合',0.72:'市區塞車'}[S.road]}
+  const real=mine||eff*coef,unit=ev?'kWh':'L',effU=ev?'km/kWh':'km/L',pU=ev?'元/度':'元/L';
+  const used=real?km/real:0,fuel=Math.round(used*price),t=Math.round(toll(hw)),sum=fuel+t,per=real?price/real:0;
+  $('total').innerHTML='<small>NT$</small>'+money(sum);
+  $('tc').textContent=`${pad(Math.floor(mins/60))}:${pad(mins%60)}:00`;
+  $('tapes').innerHTML=S.segs.filter(s=>+s.km>0).map(s=>`<div style="flex:${+s.km} 1 0" title="${esc(s.from)} → ${esc(s.to)}"><i style="width:${Math.min(100,(+s.hwy||0)/(+s.km)*100)}%"></i></div>`).join('')||'<div style="flex:1"></div>';
+  const kv=[['總里程',f1(km)+' km'],['其中國道',f1(hw)+' km'],['實際'+(ev?'電耗':'油耗'),real?f2(real)+' '+effU:'–'],['耗'+(ev?'電':'油')+'量',f2(used)+' '+unit],[(ev?'電費':'油錢')+'（'+FUEL[fk]+' '+(price||'?')+'）','NT$ '+money(fuel)],['國道通行費 ETC','NT$ '+money(t)],['每公里成本',real&&price?f2(per)+' 元/km':'–']];
+  $('kv').innerHTML=kv.map(([k,v],i)=>`<dt>${esc(k)}</dt><dd class="${i===4||i===5?'st':''}">${esc(v)}</dd>`).join('');
+  const L2=[];
+  L2.push(`總里程 = ${S.segs.map(s=>f1(+s.km||0)).join(' + ')||0} = <b>${f1(km)} km</b>`);
+  L2.push(mine?`實際${ev?'電':'油'}耗 = 我的實測 <b>${f2(mine)} ${effU}</b>（不打折）`:`實際${ev?'電':'油'}耗 = 認證 ${f2(eff)} × 路況係數 ${coef}（${esc(roadName)}）= <b>${f2(real)} ${effU}</b>`);
+  L2.push(`耗${ev?'電':'油'}量 = ${f1(km)} ÷ ${f2(real)} = <b>${f2(used)} ${unit}</b>`);
+  L2.push(`${ev?'電費':'油錢'} = ${f2(used)} × ${price||'?'} = <b>NT$ ${money(fuel)}</b>`);
+  L2.push(hw<=20?`國道費 = 國道 ${f1(hw)} km，未超過 20 km 免費 = <b>NT$ 0</b>`:`國道費 = (${f1(Math.min(hw,200))} − 20) × 1.2${hw>200?` + (${f1(hw)} − 200) × 0.9`:''} = <b>NT$ ${money(t)}</b>`);
+  L2.push(`合計 = ${money(fuel)} + ${money(t)} = <b>NT$ ${money(sum)}</b>`);
+  L2.push(`每公里成本 = ${price||'?'} ÷ ${f2(real)} = <b>${f2(per)} 元/km</b>`);
+  $('formula').innerHTML=L2.map(l=>`<div>${l}</div>`).join('');
+  const route=S.segs.length?[S.segs[0].from,...S.segs.map(s=>s.to)].join(' → '):'（未輸入）';
+  $('claim').textContent=
+`日期：＿＿＿＿＿
+車款：${c.name||''}${c.cc||c.trans?'（'+[c.cc,c.trans].filter(Boolean).join('，')+'）':''}
+路線：${route}
+總里程：${f1(km)} km（其中國道 ${f1(hw)} km）
+${ev?'電':'油'}耗：${mine?'實測 '+f2(mine):f2(eff)+' × '+coef+' = '+f2(real)} ${effU}
+耗${ev?'電':'油'}量：${f1(km)} ÷ ${f2(real)} = ${f2(used)} ${unit}
+${ev?'電價':'油價'}：${FUEL[fk]} ${price||'?'} ${pU}（${priceLabel()}）
+${ev?'電費':'油錢'}：${f2(used)} × ${price||'?'} = ${money(fuel)} 元
+國道通行費（ETC 估算）：${money(t)} 元
+合計：${money(sum)} 元
+備註：里程為導航路線估算值，實際以 Google 地圖與 eTag 扣款紀錄為準。`;
+}
+$('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('claim').textContent);$('copyMsg').textContent='已複製'}catch(e){$('copyMsg').textContent='無法自動複製，請長按選取文字。'}});
+
+/* ---------- init ---------- */
+$('round').checked=!!S.round;$('road').value=S.road||'auto';$('mine').value=S.mine||'';
+paintStops();
+Promise.all([
+  fetch('data/cars.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>[]),
+  fetch('data/prices.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
+]).then(([cars,prices])=>{
+  PRESETS=Array.isArray(cars)?cars:[];LIVE=prices&&prices.prices?prices:null;
+  paintCarSel();if(!S.car)pickCar(S.carId||'juke-1.0t');else{$('carSel').value=S.carId||'custom';paintCar()}
+  paintPrices();calc();
+});
+}
+</script>
+</body>
+</html>
