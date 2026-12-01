@@ -403,6 +403,45 @@
   "official": true
  },
  {
+  "group": "轎車・掀背",
+  "id": "fortis-1.8-2008",
+  "name": "Mitsubishi Lancer Fortis 1.8（2008–2013）",
+  "power": "汽油",
+  "cc": "1,798 cc",
+  "trans": "CVT（6速手自排模式）",
+  "eff": 15.4,
+  "fuel": "95",
+  "tank": "",
+  "src": "平均油耗 15.4 km/L（市區 12.9／高速 20.0）：能源局 97 年 2 月核發資料（U-CAR）。2010–2011 年式 15.3、2012–2013 年式 15.4（8891 轉載能源局）。油品與油箱容量未查到原廠資料，先以 95 計算，請以油箱蓋標示為準。",
+  "official": true
+ },
+ {
+  "group": "轎車・掀背",
+  "id": "fortis-1.8-2014",
+  "name": "Mitsubishi Lancer Fortis 1.8（2014–2016）",
+  "power": "汽油",
+  "cc": "1,798 cc",
+  "trans": "CVT（6速手自排模式）",
+  "eff": 14.9,
+  "fuel": "95",
+  "tank": "",
+  "src": "綜合油耗 14.9 km/L 為 2016 年式能源局數據（8891）。2014 年式 14.2、2015 年式 17.9，各年式不同，可依你的年份改油耗欄。油品與油箱容量未查到原廠資料，先以 95 計算，請以油箱蓋標示為準。",
+  "official": true
+ },
+ {
+  "group": "轎車・掀背",
+  "id": "fortis-2.0",
+  "name": "Mitsubishi Lancer Fortis 2.0（2008–2009）",
+  "power": "汽油",
+  "cc": "1,998 cc",
+  "trans": "CVT（6速手自排模式）",
+  "eff": 14.5,
+  "fuel": "95",
+  "tank": "",
+  "src": "平均油耗 14.5 km/L（市區 12.4／高速 18.1）：能源局 97 年 2 月核發資料（U-CAR）。油品與油箱容量未查到原廠資料，先以 95 計算，請以油箱蓋標示為準。",
+  "official": true
+ },
+ {
   "group": "電動車",
   "id": "model-y-rwd",
   "name": "Tesla Model Y RWD（2025 小改）",
