@@ -61,6 +61,9 @@ button:disabled{opacity:.55;cursor:progress}
 .list{position:absolute;z-index:5;left:0;right:0;top:46px;background:var(--card);border:1.5px solid var(--ink);border-radius:6px;margin:0;padding:4px;list-style:none;max-height:280px;overflow:auto;box-shadow:0 10px 24px rgba(0,0,0,.18)}
 .list li{padding:8px 10px;border-radius:4px;cursor:pointer;line-height:1.35}
 .list li small{display:block;color:var(--mute);font-size:12px}
+.list li.grp{cursor:default;font-size:12px;color:var(--mute);padding:8px 10px 2px;background:none!important}
+.list mark{background:color-mix(in srgb,var(--tape) 55%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.list li.add{border-top:1px dashed var(--line);margin-top:4px}
 .list li[aria-selected=true],.list li:hover{background:color-mix(in srgb,var(--tape) 28%,transparent)}
 .stop .x{padding:0;min-width:44px;margin-top:0}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 4px}
@@ -121,7 +124,8 @@ footer a{color:inherit}
   <section class="case" aria-labelledby="h-car">
     <h2 id="h-car">車輛</h2>
     <div class="row">
-      <div><label for="carSel">選擇車款</label><select id="carSel"></select></div>
+      <div><label for="carQ">車款（直接打字搜尋，或點一下看全部）</label>
+        <div class="combo"><input id="carQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="carList" aria-autocomplete="list" placeholder="例如：cross、hiace、菱利、特斯拉"><ul class="list" id="carList" role="listbox" hidden></ul></div></div>
       <button class="ghost" id="saveCar">存成我的車</button>
     </div>
     <div class="grid">
@@ -237,12 +241,45 @@ $('resetPrice').addEventListener('click',()=>{S.custom=null;paintPrices();calc(f
 /* ---------- car ---------- */
 const carFields=['name','power','cc','trans','eff','fuel','tank'];
 function allCars(){return [...PRESETS.map(c=>({...c,kind:'preset'})),...S.myCars.map(c=>({...c,kind:'mine'}))]}
-function paintCarSel(){
-  const mine=S.myCars.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  const groups=[];for(const c of PRESETS){const g=c.group||'常用車款';let o=groups.find(x=>x.g===g);if(!o){o={g,list:[]};groups.push(o)}o.list.push(c)}
-  $('carSel').innerHTML=(mine?`<optgroup label="我的車">${mine}</optgroup>`:'')+groups.map(o=>`<optgroup label="${esc(o.g)}">${o.list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')+`<option value="custom">其他車款（自己填）</option>`;
-  $('carSel').value=S.carId||'juke-1.0t';
+const BRAND={toyota:'豐田 和泰',honda:'本田',nissan:'日產 裕隆',hyundai:'現代 南陽',ford:'福特 六和',mazda:'馬自達',tesla:'特斯拉 電動',mitsubishi:'三菱','中華':'cmc 中華三菱 mitsubishi',škoda:'skoda 斯柯達'};
+const hay=c=>{const n=(c.name||'').toLowerCase();const b=Object.entries(BRAND).filter(([k])=>n.includes(k)).map(([,v])=>v).join(' ');return (n+' '+(c.group||'')+' '+(c.id||'')+' '+(c.power||'')+' '+b).toLowerCase()};
+let carItems=[],carActive=-1;
+function carMatches(q){
+  const toks=q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list=allCars().map(c=>({c,h:hay(c)}));
+  if(!toks.length)return list.map(x=>x.c);
+  return list.filter(x=>toks.every(t=>x.h.includes(t))).sort((a,b)=>{const an=a.c.name.toLowerCase().indexOf(toks[0]),bn=b.c.name.toLowerCase().indexOf(toks[0]);return (an<0?99:an)-(bn<0?99:bn)}).map(x=>x.c);
 }
+function hl(name,q){const t=q.trim().split(/\s+/).filter(Boolean)[0];if(!t)return esc(name);const k=name.toLowerCase().indexOf(t.toLowerCase());if(k<0)return esc(name);return esc(name.slice(0,k))+'<mark>'+esc(name.slice(k,k+t.length))+'</mark>'+esc(name.slice(k+t.length))}
+function openCarList(){
+  const q=$('carQ').value;const showAll=!q.trim()||(S.car&&q===S.car.name);
+  const m=showAll?allCars():carMatches(q);
+  carItems=[];let html='',lastG=null;
+  for(const c of m){const g=c.kind==='mine'?'我的車':(c.group||'常用車款');if(g!==lastG){html+=`<li class="grp" role="presentation">${esc(g)}</li>`;lastG=g}
+    html+=`<li role="option" id="co${carItems.length}" data-k="${carItems.length}" aria-selected="false">${showAll?esc(c.name):hl(c.name,q)}<small>${esc([c.power,c.trans,c.eff?c.eff+(c.power==='純電'?' km/kWh':' km/L'):''].filter(Boolean).join('・'))}</small></li>`;carItems.push({c})}
+  if(q.trim()&&!showAll){html+=`<li role="option" class="add" id="co${carItems.length}" data-k="${carItems.length}" aria-selected="false">＋ 用「${esc(q.trim())}」當作自訂車款<small>清單沒有的車，自己填油耗</small></li>`;carItems.push({custom:q.trim()})}
+  if(!m.length&&!q.trim())html='<li class="grp">清單是空的</li>';
+  const ls=$('carList');ls.innerHTML=html;ls.hidden=false;$('carQ').setAttribute('aria-expanded','true');carActive=-1;
+}
+function closeCarList(){$('carList').hidden=true;$('carQ').setAttribute('aria-expanded','false')}
+function chooseCar(it){
+  if(it.custom){S.carId='custom';S.car={name:it.custom,power:'汽油',cc:'',trans:'',eff:'',fuel:'95',tank:'',official:false,src:'自訂車款：請在下方填入認證平均油耗。'};paintCar();calc(false);setTimeout(()=>$('c_eff').focus(),0)}
+  else pickCar(it.c.id);
+  $('carQ').value=S.car.name;closeCarList();
+}
+$('carQ').addEventListener('focus',()=>{$('carQ').select();openCarList()});
+$('carQ').addEventListener('input',openCarList);
+$('carQ').addEventListener('keydown',e=>{
+  const ls=$('carList');if(ls.hidden&&(e.key==='ArrowDown')){openCarList();return}
+  const n=carItems.length;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!n)return;e.preventDefault();carActive=(carActive+(e.key==='ArrowDown'?1:-1)+n)%n;
+    ls.querySelectorAll('li[data-k]').forEach(li=>li.setAttribute('aria-selected',String(+li.dataset.k===carActive)));$('carQ').setAttribute('aria-activedescendant','co'+carActive);$('co'+carActive).scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();if(carActive>=0)chooseCar(carItems[carActive]);else if(n)chooseCar(carItems[0])}
+  else if(e.key==='Escape'){closeCarList();$('carQ').value=S.car?S.car.name:''}
+});
+$('carList').addEventListener('mousedown',e=>{const li=e.target.closest('li[data-k]');if(!li)return;e.preventDefault();chooseCar(carItems[+li.dataset.k])});
+$('carQ').addEventListener('blur',()=>setTimeout(()=>{closeCarList();if(S.car&&$('carQ').value.trim()==='')$('carQ').value=S.car.name},150));
+function paintCarSel(){$('carQ').value=S.car?S.car.name||'':''}
 function paintCar(){
   const c=S.car||{};
   for(const k of carFields)$('c_'+k).value=c[k]??'';
@@ -252,14 +289,13 @@ function paintCar(){
   const r=(+c.eff||0)*(+c.tank||0);
   $('carSrc').innerHTML=(c.official?'<span class="tag">有資料來源</span>':'<span class="tag warn">自填，請自行確認</span>')+esc(c.src||'')+(r?`　滿${ev?'電':'油'}約可跑 ${Math.round(r)} km。`:'');
   const q=encodeURIComponent((c.name||'')+' 能源署 平均油耗');
-  $('carHelp').innerHTML=`不在清單裡？選「其他車款」自己填，查油耗可以用 <a href="https://www.google.com/search?q=${q}" rel="noopener" target="_blank">搜尋「${esc(c.name||'車款')} 能源署 平均油耗」</a>。`;
+  $('carHelp').innerHTML=`不在清單裡？直接打車名，選「＋ 當作自訂車款」再自己填油耗，查油耗可以用 <a href="https://www.google.com/search?q=${q}" rel="noopener" target="_blank">搜尋「${esc(c.name||'車款')} 能源署 平均油耗」</a>。`;
 }
 function pickCar(id){
   if(id==='custom'){S.carId='custom';S.car={name:'',power:'汽油',cc:'',trans:'',eff:'',fuel:'95',tank:'',official:false,src:''}}
   else{const c=allCars().find(x=>x.id===id)||PRESETS[0];if(!c)return;S.carId=c.id;S.car={...c}}
   paintCar();calc(false);
 }
-$('carSel').addEventListener('change',e=>pickCar(e.target.value));
 for(const k of carFields)$('c_'+k).addEventListener('input',e=>{let v=e.target.value;if(k==='eff'||k==='tank')v=v===''?'':+v;S.car[k]=v;if(k==='power'&&v==='純電'){S.car.fuel='ev';$('c_fuel').value='ev'}S.car.official=false;S.car.src=S.car.src&&!/^已修改/.test(S.car.src)?'已修改，原始資料：'+S.car.src:S.car.src;paintCar();calc(false)});
 $('saveCar').addEventListener('click',()=>{
   if(!S.car||!S.car.name||!S.car.eff){$('carSrc').innerHTML='<span class="tag warn">請先填車款名稱與油耗</span>';return}
@@ -444,7 +480,7 @@ Promise.all([
   fetch('data/prices.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
 ]).then(([cars,prices])=>{
   PRESETS=Array.isArray(cars)?cars:[];LIVE=prices&&prices.prices?prices:null;
-  paintCarSel();if(!S.car)pickCar(S.carId||'juke-1.0t');else{$('carSel').value=S.carId||'custom';paintCar()}
+  if(!S.car)pickCar(S.carId||'juke-1.0t');else paintCar();paintCarSel();
   paintPrices();calc();
 });
 }
